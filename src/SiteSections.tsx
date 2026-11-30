@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { config } from "./siteConfig"
-import { whatsapp, waLink } from "./contact"
+import { waLink } from "./contact"
+import { usePublishedSettings } from "./publishedSettings"
 
 const logo = "/logo.png"
 
@@ -118,26 +119,28 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 }
 
 function Donations() {
-  const { NOMBRE, YAPE_PLIN, YAPE_TITULAR, BANCO, CUENTA, CCI, CUENTA_TITULAR, DONACION_ESPECIE } = config
+  const { NOMBRE, DONACION_ESPECIE } = config
+  const { WHATSAPP: whatsapp, VOLUNTARIADO, PLIN, QR_PNG, YAPE_PLIN, YAPE_TITULAR, BANCO, CUENTA, CCI, CUENTA_TITULAR } = usePublishedSettings()
   return <div className="dgrid">
-    {YAPE_PLIN && <div className="dcard"><div className="ico">📱</div><h3>Yape o Plin</h3><p>Rápido y desde tu celular. Cualquier monto ayuda.</p>
-      <CopyRow label="Número" value={YAPE_PLIN} />{YAPE_TITULAR && <p>A nombre de: {YAPE_TITULAR}</p>}
+    {(YAPE_PLIN || PLIN || QR_PNG) && <div className="dcard"><div className="ico">📱</div><h3>Yape o Plin</h3><p>Rápido y desde tu celular. Cualquier monto ayuda.</p>
+      {YAPE_PLIN && <CopyRow label="Yape" value={YAPE_PLIN} />}{PLIN && <CopyRow label="Plin" value={PLIN} />}{QR_PNG && <img width="200" style={{maxWidth:"100%"}} alt="QR de donación publicado por el refugio" src={"data:image/png;base64," + QR_PNG} />}{YAPE_TITULAR && <p>A nombre de: {YAPE_TITULAR}</p>}
     </div>}
     {(CUENTA || CCI) && <div className="dcard"><div className="ico">🏦</div><h3>Transferencia</h3>{BANCO && <p>Cuenta en {BANCO}:</p>}
       {CUENTA && <CopyRow label="N° de cuenta" value={CUENTA} />}{CCI && <CopyRow label="CCI" value={CCI} />}{CUENTA_TITULAR && <p>Titular: {CUENTA_TITULAR}</p>}
     </div>}
     {!!DONACION_ESPECIE.length && <div className="dcard"><div className="ico">🥫</div><h3>Donaciones en especie</h3><p>También recibimos:</p>
       <ul>{DONACION_ESPECIE.map(item => <li key={item}>{item}</li>)}</ul>
-      {whatsapp && <a className="btn teal block" href={waLink('¡Hola! Quiero donar cosas para los peluditos de ' + NOMBRE + ' 💚')} target="_blank" rel="noopener">Coordinar entrega</a>}
+      {whatsapp && <a className="btn teal block" href={waLink(whatsapp, '¡Hola! Quiero donar cosas para los peluditos de ' + NOMBRE + ' 💚')} target="_blank" rel="noopener">Coordinar entrega</a>}
     </div>}
-    {whatsapp && <div className="dcard"><div className="ico">🤲</div><h3>Voluntariado y hogar temporal</h3><p>¿Tienes tiempo o espacio? Ayúdanos a pasear, bañar o dar un hogar temporal mientras encuentran familia.</p>
-      <a className="btn orange block" href={waLink('¡Hola! Me gustaría ser voluntario/a o hogar temporal en ' + NOMBRE + ' 🐾')} target="_blank" rel="noopener">Quiero ser voluntario</a>
+    {VOLUNTARIADO && <div className="dcard"><div className="ico">🤲</div><h3>Voluntariado y hogar temporal</h3><p>¿Tienes tiempo o espacio? Ayúdanos a pasear, bañar o dar un hogar temporal mientras encuentran familia.</p>
+      <a className="btn orange block" href={waLink(VOLUNTARIADO, '¡Hola! Me gustaría ser voluntario/a o hogar temporal en ' + NOMBRE + ' 🐾')} target="_blank" rel="noopener">Quiero ser voluntario</a>
     </div>}
   </div>
 }
 
 function Social() {
-  const links = [['📸 Instagram', config.INSTAGRAM], ['👍 Facebook', config.FACEBOOK], ['🎵 TikTok', config.TIKTOK], ['💬 WhatsApp', whatsapp ? waLink() : '']]
-  return <div className="social">{links.filter(([, url]) => url.startsWith('https://')).map(([label, url]) =>
+  const { WHATSAPP: whatsapp, INSTAGRAM, FACEBOOK, TIKTOK, EMAIL } = usePublishedSettings()
+  const links = [['📸 Instagram', INSTAGRAM], ['👍 Facebook', FACEBOOK], ['🎵 TikTok', TIKTOK], ['💬 WhatsApp', whatsapp ? waLink(whatsapp) : '']]
+  return <div className="social">{EMAIL && <a href={"mailto:" + EMAIL}>Correo de contacto</a>}{links.filter(([, url]) => url.startsWith('https://')).map(([label, url]) =>
     <a key={label} href={url} target="_blank" rel="noopener">{label}</a>)}</div>
 }

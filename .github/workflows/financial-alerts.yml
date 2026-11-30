@@ -1,0 +1,52 @@
+name: Avisos financieros
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      probe:
+        type: boolean
+        description: Enviar un aviso de prueba al buzón de confianza
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: financial-alert-delivery
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    if: vars.ECOVIDA_ALERTS_ENABLED == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: financial-alerts
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Entregar avisos pendientes
+        env:
+          PGHOST: ${{ secrets.ALERT_PGHOST }}
+          PGUSER: ${{ secrets.ALERT_PGUSER }}
+          PGPASSWORD: ${{ secrets.ALERT_PGPASSWORD }}
+          PGDATABASE: postgres
+          PGPORT: ${{ vars.ALERT_PGPORT || '5432' }}
+          PG_CA: ${{ secrets.ALERT_PG_CA }}
+          SMTP_HOST: ${{ secrets.ALERT_SMTP_HOST }}
+          SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.ALERT_SMTP_PASSWORD }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
+          ALERT_FROM: ${{ secrets.ALERT_FROM }}
+          PROBE: ${{ inputs.probe }}
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          export PGSSLROOTCERT="$RUNNER_TEMP/alert-db-ca.pem"
+          printf '%s\n' "$PG_CA" > "$PGSSLROOTCERT"
+          if [[ "$PROBE" == true ]]; then
+            python3 scripts/financial_alerts.py --probe
+          else
+            python3 scripts/financial_alerts.py
+          fi

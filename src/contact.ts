@@ -1,6 +1,3 @@
-import { config } from './siteConfig'
-
-export const whatsapp = config.WHATSAPP.replace(/\D/g, '')
-export function waLink(message = '') {
-  return 'https://wa.me/' + whatsapp + (message ? '?text=' + encodeURIComponent(message) : '')
+export function waLink(phone: string, message = '') {
+  return 'https://wa.me/' + phone.replace(/\D/g, '') + (message ? '?text=' + encodeURIComponent(message) : '')
 }

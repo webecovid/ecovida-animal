@@ -22,12 +22,6 @@ export const config = {
   ],
 
   // ---- DONACIONES ----
-  YAPE_PLIN: "999999999",
-  YAPE_TITULAR: "Nombre del titular",
-  BANCO: "BCP",
-  CUENTA: "000-00000000-0-00",
-  CCI: "002-000-000000000000-00",
-  CUENTA_TITULAR: "Asociación Ecovida Animal",
   DONACION_ESPECIE: ["Comida para perros y gatos", "Arena para gatos", "Mantas, camas y toallas", "Antipulgas y medicinas", "Correas y collares"],
 
   // ---- REDES (link completo, o vacío "") ----

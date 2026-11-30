@@ -1,3 +1,5 @@
+import { AdminMfa } from './AdminMfa'
+import { SiteSettingsAdmin } from './SiteSettingsAdmin'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AnimalPhoto } from './Catalogue'
@@ -209,6 +211,7 @@ function Dashboard() {
         <button className="btn light" disabled={busy} onClick={() => setDeleting(undefined)}>Cancelar</button>
       </div>
     </div>}
+    <SiteSettingsAdmin />
     {error && <p role="alert">{error}</p>}
     {!animals && !error && <p role="status">Cargando animales…</p>}
     {animals && <>
@@ -277,7 +280,7 @@ export function Admin() {
       : !session ? <Login />
       : !access || access.user !== user ? <p role="status">Verificando permisos…</p>
       : access.error ? <p role="alert">No se pudieron verificar los permisos. <button className="linkbtn" onClick={() => { setAccess(undefined); recheck(checking + 1) }}>Reintentar</button></p>
-      : !access.allowed ? <p role="alert">Esta cuenta no tiene acceso al panel.</p>
+      : !access.allowed ? <AdminMfa key={user} client={supabase} onVerified={() => recheck(n => n + 1)} />
       : <Dashboard key={user} />}
   </main>
 }
