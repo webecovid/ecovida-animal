@@ -42,6 +42,18 @@ Queda un riesgo residual de contenido: un administrador podría escribir texto e
 - **Sitio publicado:** el bundle actual muestra los datos de donación de ejemplo del MVP (Yape `999999999`, cuenta `000-00000000-0-00`, «Nombre del titular»). Lean los elimina al publicarse.
 - **Paso 1:** push de `lean`, `release/v1.3` y la etiqueta `v1.3-completa`. PR #1 abierto con CI en verde.
 
+## Pasos 3–5 en producción (2026-11-30, autorizados)
+
+Antes de empezar se confirmaron la Site URL (`https://ecovida-animal.pages.dev`, sin redirecciones adicionales; verificada por CLI) y la desactivación de los despliegues automáticos y de preview en Cloudflare (confirmada por el responsable).
+
+| Paso | Resultado |
+| --- | --- |
+| 3. Respaldo | `~/EcovidaRespaldos/ecovida-ywrwzdsodpgjexkjanro-20261130T033315Z.tar.gpg`: hash externo y manifiesto interno OK, 9 fichas, 22 objetos. |
+| 4. Historial y migración | `migration repair --status applied 20261124000000`. El dry-run listó solo `20261201000000`, que se aplicó. El historial remoto coincide con el local. |
+| 5. Verificación | Restricción y función sin tildes corruptas. Recuentos idénticos al respaldo. RLS activo en `public.animals` y `private.admins`. Bucket privado sin cambios. El esquema `public`/`private` es idéntico al del ensayo Lean, salvo la función de plataforma `rls_auto_enable`. |
+
+El panel del MVP en servicio sigue funcionando con contraseña: la migración no cambia el acceso.
+
 ## Plan de despliegue (requiere autorización expresa)
 
 | # | Acción | Responsable | Si falla |
