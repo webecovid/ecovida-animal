@@ -2,7 +2,7 @@
 
 Retomar desde aquí. Rama `lean`, creada desde el MVP publicado (`9f4b08d`). La versión V1.3 completa se conserva en la etiqueta `v1.3-completa` (`02dc1d3`) y en la rama `release/v1.3`. Su registro está en `docs/DESPLIEGUE_REGISTRO.md` de esa etiqueta.
 
-Producción: Supabase `ywrwzdsodpgjexkjanro` y Cloudflare Pages (dominio `pages.dev`). Ensayo: Supabase `scmcklebpywcujvxwvay` y el repo privado `webecovid/ecovida-alertas-ensayo`. Ambos se conservan y tienen el esquema y el workflow de V1.3.
+Producción: Supabase `ywrwzdsodpgjexkjanro` y Cloudflare Pages (dominio `pages.dev`). Ensayo: Supabase `scmcklebpywcujvxwvay` y el repo privado `webecovid/ecovida-alertas-ensayo`. Ambos se conservan. El 2026-11-30, con autorización, la base del ensayo se reseteó al esquema Lean y su registro público se desactivó. El repo de ensayo conserva el workflow de V1.3, desactivado.
 
 ## Estrategia
 
@@ -29,9 +29,18 @@ Los teléfonos y destinos de pago pasan a variables de Cloudflare validadas en e
 | Build sin variables | No contiene datos bancarios. Las secciones no configuradas se ocultan. |
 | Build con valores no válidos | Se rechazan Yape incorrecto, CCI incorrecto, QR externo y QR inexistente |
 | Integración en un stack local desechable con el esquema Lean | Auth con contraseña, catálogo, RLS, Storage y cierre de sesión OK. Registro público rechazado (`signup_disabled`). |
+| Integración contra Supabase alojado (ensayo con esquema Lean, `scripts/supabase-integration.mjs` sin modificar) | OK. Las dos cuentas ficticias se eliminaron después (0 usuarios, 0 fichas, 0 objetos). |
 | Escrituras posibles para un administrador (producción, solo lectura) | Únicamente `public.animals` y el bucket privado `animal-photos`. No existe ninguna tabla ni función con datos de contacto o pago. |
 
-Limitaciones: la integración se ejecutó contra Supabase local, no contra el proyecto alojado. Queda un riesgo residual de contenido: un administrador podría escribir texto engañoso en la historia de una ficha. Se muestra como texto plano, no como destino de pago. Tras el cambio, el ensayo de recuperación no se repitió, porque los scripts y el esquema del respaldo no cambiaron.
+Queda un riesgo residual de contenido: un administrador podría escribir texto engañoso en la historia de una ficha. Se muestra como texto plano, no como destino de pago. Tras el cambio, el ensayo de recuperación no se repitió, porque los scripts y el esquema del respaldo no cambiaron.
+
+## Comprobaciones previas en producción (2026-11-30, solo lectura)
+
+- **Historial:** remoto vacío. Pendientes: `20261124000000` y `20261201000000`.
+- **Auth:** registro y acceso anónimo desactivados y Data API sin `private`. TOTP disponible pero no exigido. **La Site URL es `http://localhost:3000`:** hay que cambiarla a `https://ecovida-animal.pages.dev` porque los enlaces de recuperación de contraseña apuntan a localhost.
+- **Cloudflare:** Pages está conectado por Git, y `9f4b08d` (main) y `50aa942` (`release/v1.3`) se desplegaron automáticamente. El push de `lean` no generó preview. Desde aquí no se puede ver si el despliegue automático de producción está desactivado: debe confirmarlo el custodio.
+- **Sitio publicado:** el bundle actual muestra los datos de donación de ejemplo del MVP (Yape `999999999`, cuenta `000-00000000-0-00`, «Nombre del titular»). Lean los elimina al publicarse.
+- **Paso 1:** push de `lean`, `release/v1.3` y la etiqueta `v1.3-completa`. PR #1 abierto con CI en verde.
 
 ## Plan de despliegue (requiere autorización expresa)
 
