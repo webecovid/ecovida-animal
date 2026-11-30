@@ -22,3 +22,13 @@ La decisión de contratar un servicio o habilitar un remitente real corresponde 
 6. Un duplicado puede aparecer si el relay acepta el mensaje y falla su confirmación en PostgreSQL. Contrasta el identificador con el historial. Si el responsable desconoce el cambio, suspende la publicación financiera, verifica el destinatario bancario fuera del sitio y contacta al operador para revocar el acceso y revisar el historial. Rehabilita el canal solo después de resolver el incidente.
 
 La configuración local aporta la cola y el emisor. El coste, la disponibilidad del programador y la recepción del correo institucional están pendientes de comprobación por sus responsables.
+
+## Credenciales SMTP temporales del ensayo y sustitución en la entrega
+
+El ensayo usa temporalmente un Gmail personal del operador. El código no cambia al pasar al correo institucional porque solo lee variables de entorno.
+
+1. **Ensayo (este Mac).** Crea una contraseña de aplicación en la cuenta temporal. Guárdala en el llavero de macOS escribiéndola solo en Terminal: `security add-generic-password -s ecovida-alert-smtp -a CUENTA -w`. Haz lo mismo con el destinatario y el remitente (`-s ecovida-alert-addr -a to -w` y `-a from -w`). Ejecuta `scripts/alert-probe-local.sh REF POOLER CA.pem --probe` y después el mismo comando sin `--probe` para entregar la cola. El repositorio, los registros y el chat no contienen la dirección personal ni la contraseña.
+2. **Entrega.** El custodio institucional crea su propia contraseña de aplicación o credencial SMTP y la carga directamente en el entorno protegido `financial-alerts` de GitHub (`ALERT_SMTP_HOST`, `ALERT_SMTP_USER`, `ALERT_SMTP_PASSWORD`, `ALERT_FROM`, `ALERT_TO`). Ejecuta `probe` y el responsable confirma la recepción.
+3. **Retirada de lo temporal.** Revoca la contraseña de aplicación del Gmail personal en su cuenta de Google y borra las entradas del llavero (`security delete-generic-password -s ecovida-alert-smtp`, y `-s ecovida-alert-addr -a to` y `-a from`). Comprueba que ningún secreto de GitHub conserva la cuenta personal. Anota en el registro la fecha de la sustitución sin escribir la dirección.
+
+Conexión del login técnico: Supabase solo publica el host directo por IPv6, así que GitHub Actions usa el pooler de sesión (`aws-N-REGION.pooler.supabase.com:5432`, usuario `ecovida_alert_login.REF`) con `verify-full` y el certificado *Supabase Root 2021 CA*. El pooler ignora `PGOPTIONS`. El límite efectivo de cada consulta es el *timeout* de 20 s del script.
