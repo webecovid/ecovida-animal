@@ -14,18 +14,30 @@ cp .env.example .env.local
 npm run dev
 ```
 
+## Variables del sitio
+
+Se configuran en Cloudflare Pages (**Settings → Variables and Secrets**, entorno Production) y en `.env.local` para desarrollo. Una variable vacía oculta el dato. El build se detiene si un valor tiene un formato incorrecto.
+
 | Variable | Valor |
 | --- | --- |
 | `VITE_SUPABASE_URL` | URL base del proyecto, por ejemplo `https://<ref>.supabase.co`. El servidor de desarrollo también admite Supabase en localhost. |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Clave pública `sb_publishable_…` del diálogo **Connect** de Supabase. Para entornos anteriores se admite una clave JWT `anon`. |
-| `VITE_WHATSAPP` | Número institucional en formato internacional, solo dígitos. Si queda vacío se ocultan los enlaces de WhatsApp. |
+| `VITE_PUBLIC_ORIGIN` | Origen HTTPS público, por ejemplo `https://ecovida-animal.pages.dev`. Genera el canonical, Open Graph y el sitemap. |
+| `VITE_WHATSAPP` | WhatsApp de adopciones en formato internacional, solo dígitos (`51…`). |
+| `VITE_WHATSAPP_VOLUNTARIADO` | WhatsApp de voluntariado y hogar temporal, en el mismo formato. |
+| `VITE_YAPE`, `VITE_PLIN` | Celular de 9 dígitos. |
+| `VITE_YAPE_TITULAR` | Nombre que muestra la aplicación de pago. |
+| `VITE_QR_DONACION` | Ruta del QR oficial dentro de `public/qr/`, por ejemplo `/qr/yape.png`. No se admiten URLs externas. |
+| `VITE_BANCO`, `VITE_CUENTA`, `VITE_CCI`, `VITE_CUENTA_TITULAR` | Banco, número de cuenta (dígitos y guiones), CCI de 20 dígitos y titular. |
+
+Publica solo los datos que el refugio haya confirmado y cotejado en su aplicación bancaria. No se deben usar valores de ejemplo. El panel no puede modificar estas variables: cambiarlas exige acceso a Cloudflare y un nuevo despliegue.
 
 Las variables `VITE_` usadas por la aplicación son públicas. El build rechaza las claves privilegiadas en la variable de Supabase. Mantén contraseñas, tokens de administración y claves secretas fuera de la configuración del frontend. Sin la URL y la clave pública, la interfaz indica que falta configurar Supabase.
 
 ## Configurar Supabase
 
 1. Crea un proyecto dedicado en el plan **Free**. En los ajustes de Auth, desactiva **Allow new users to sign up** y **Allow anonymous sign-ins**. Mantén habilitado el proveedor Email para las cuentas del refugio. Este ajuste debe aplicarse también en el Dashboard del proyecto alojado. [Configuración de Auth](https://supabase.com/docs/guides/auth/general-configuration)
-2. Mantén habilitada la Data API con `public` como esquema expuesto. Puedes dejar desactivada la exposición automática de tablas nuevas. Aplica una vez la migración [20261124000000_catalog.sql](supabase/migrations/20261124000000_catalog.sql) mediante la CLI de Supabase para registrar su historial. Verifica que el proyecto seleccionado sea el de Ecovida Animal antes de confirmar la migración. [Migraciones de Supabase](https://supabase.com/docs/guides/deployment/database-migrations)
+2. Mantén habilitada la Data API con `public` como esquema expuesto. Puedes dejar desactivada la exposición automática de tablas nuevas. Aplica las migraciones de `supabase/migrations` mediante la CLI de Supabase: el catálogo y la corrección de codificación `20261201000000_fix_catalog_encoding.sql`. En un proyecto donde el catálogo ya se ejecutó desde SQL Editor, primero registra esa migración con `supabase migration repair --status applied 20261124000000 --remote` y aplica solo la corrección (ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)). Verifica que el proyecto seleccionado sea el de Ecovida Animal antes de confirmar la migración. [Migraciones de Supabase](https://supabase.com/docs/guides/deployment/database-migrations)
 
    ```sh
    npx supabase login
@@ -34,7 +46,7 @@ Las variables `VITE_` usadas por la aplicación son públicas. El build rechaza 
    npx supabase db push --remote
    ```
 
-   En un proyecto nuevo también puedes pegar el contenido completo de la migración en **SQL Editor → New query → Run**. Elige un solo método. Si usas SQL Editor, la CLI no registra la migración automáticamente en el historial remoto.
+   Usa siempre la CLI. Pegar SQL en el editor dañó las tildes del catálogo en producción y tampoco registra el historial.
 
    La migración incluye los GRANT explícitos. `anon` obtiene `USAGE` en `public` y `SELECT` sobre `public.animals`. `authenticated` obtiene esos mismos permisos, `INSERT`, `UPDATE` y `DELETE` sobre `public.animals`, y `EXECUTE` sobre `public.is_shelter_admin()`. El rol autenticado puede usar el esquema `private` y ejecutar `private.is_admin()` para resolver la comprobación, sin acceso directo a `private.admins`. Las políticas RLS siguen aplicándose a las operaciones de los dos roles. [Permisos explícitos de la Data API](https://supabase.com/docs/guides/api/securing-your-api)
 
@@ -73,9 +85,9 @@ npm run test:integration
 
 Continúa con la publicación después de que pase la integración con el proyecto real. GitHub Actions ejecuta pruebas unitarias, lint y build sin credenciales ni despliegue.
 
-1. Revisa los valores de ejemplo de donaciones y el contenido institucional de [src/siteConfig.ts](src/siteConfig.ts). Sustituye los valores que correspondan. Deja vacíos el número Yape/Plin y los campos de cuenta/CCI si todavía no están confirmados.
+1. Revisa el contenido institucional (historia, requisitos y redes) de [src/siteConfig.ts](src/siteConfig.ts). Los teléfonos y los datos de donación se configuran con las [variables del sitio](#variables-del-sitio).
 2. Sube el código a un repositorio de GitHub. En Cloudflare, abre **Workers & Pages → Create application → Pages → Import an existing Git repository** y autoriza ese repositorio. [Integración con GitHub](https://developers.cloudflare.com/pages/get-started/git-integration/)
-3. Selecciona la rama de producción, deja la raíz en el directorio del repositorio y configura `npm run build` como comando y `dist` como salida. Usa la versión de Node de `.node-version` y añade las tres variables de entorno del sitio en **Production** antes de lanzar el build. La ruta `/admin` usa el comportamiento SPA de Pages. [Configuración del build](https://developers.cloudflare.com/pages/configuration/build-configuration/)
+3. Selecciona la rama de producción, deja la raíz en el directorio del repositorio y configura `npm run build` como comando y `dist` como salida. Usa la versión de Node de `.node-version` y añade las [variables del sitio](#variables-del-sitio) en **Production** antes de lanzar el build. Desactiva los despliegues automáticos de producción y publica manualmente cada commit revisado. La ruta `/admin` usa el comportamiento SPA de Pages. [Configuración del build](https://developers.cloudflare.com/pages/configuration/build-configuration/)
 4. Si quieres recibir redirecciones de Auth en el dominio publicado, configura la URL del sitio en Supabase con la URL `pages.dev` asignada. Repite las comprobaciones del catálogo y del panel en el dominio final.
 
 ## Comprobaciones del código
@@ -85,3 +97,9 @@ npm test
 npm run lint
 npm run build
 ```
+
+## Operación
+
+- [Guía operativa](docs/GUIA_OPERATIVA.md): fichas, cuentas del panel, cambios de contacto y donación, y MFA en las cuentas de infraestructura.
+- [Respaldos y recuperación](docs/RESPALDOS.md) y [despliegue](docs/DESPLIEGUE.md).
+- La versión V1.3 completa (MFA del panel, ajustes editables y avisos financieros) se conserva en la etiqueta `v1.3-completa`.

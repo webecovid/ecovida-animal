@@ -1,7 +1,11 @@
+const env = (value: string | undefined) => (value ?? "").trim()
+
 export const config = {
 
   NOMBRE: "Asociación Ecovida Animal",
-  WHATSAPP: import.meta.env.VITE_WHATSAPP ?? "",            // con 51 adelante, solo números
+  // Teléfonos y destinos de pago: variables de entorno de Cloudflare Pages (ver README). Vacío = oculto.
+  WHATSAPP: env(import.meta.env.VITE_WHATSAPP),                    // adopciones, con 51 adelante
+  WHATSAPP_VOLUNTARIADO: env(import.meta.env.VITE_WHATSAPP_VOLUNTARIADO),
   ZONA: "Lima, Perú",
   DESDE: "2019",                        // año en que empezaron (para "años rescatando")
   ADOPTADOS_ANTES: 0,                   // adopciones logradas ANTES de usar esta página
@@ -22,12 +26,14 @@ export const config = {
   ],
 
   // ---- DONACIONES ----
-  YAPE_PLIN: "999999999",
-  YAPE_TITULAR: "Nombre del titular",
-  BANCO: "BCP",
-  CUENTA: "000-00000000-0-00",
-  CCI: "002-000-000000000000-00",
-  CUENTA_TITULAR: "Asociación Ecovida Animal",
+  YAPE: env(import.meta.env.VITE_YAPE),
+  PLIN: env(import.meta.env.VITE_PLIN),
+  YAPE_TITULAR: env(import.meta.env.VITE_YAPE_TITULAR),
+  QR_DONACION: env(import.meta.env.VITE_QR_DONACION),             // archivo estático en public/qr/
+  BANCO: env(import.meta.env.VITE_BANCO),
+  CUENTA: env(import.meta.env.VITE_CUENTA),
+  CCI: env(import.meta.env.VITE_CCI),
+  CUENTA_TITULAR: env(import.meta.env.VITE_CUENTA_TITULAR),
   DONACION_ESPECIE: ["Comida para perros y gatos", "Arena para gatos", "Mantas, camas y toallas", "Antipulgas y medicinas", "Correas y collares"],
 
   // ---- REDES (link completo, o vacío "") ----

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { loadAnimals, statuses, storage, type Animal } from './animals'
 import { ageGroup, icon, isNone, list, norm } from './catalogueLogic'
-import { whatsapp, waLink } from './contact'
+import { waLink, whatsapp } from './contact'
 import { config } from './siteConfig'
 
 const initial = { species: '', age: '', size: '', sex: '', name: '', adopted: false }
@@ -53,11 +53,11 @@ function Badge({ animal }: { animal: Animal }) {
   return <span className={'badge ' + status.className}>{status.label}</span>
 }
 
-function Card({ animal: a, open }: { animal: Animal; open: () => void }) {
+function Card({ animal: a, open }: { animal: Animal; open: (event: MouseEvent<HTMLAnchorElement>) => void }) {
   const tags = list(a.caracter).slice(0, 3)
   const sterilized = list(a.salud).some(x => norm(x).includes('esteriliz'))
   const special = a.cuidados && !isNone(a.cuidados)
-  return <button className={'card' + (a.estado === 'adoptado' ? ' adopted' : '')} onClick={open} aria-label={'Conocer a ' + a.nombre}>
+  return <a href={animalUrl(a.id)} className={'card' + (a.estado === 'adoptado' ? ' adopted' : '')} onClick={open} aria-label={'Conocer a ' + a.nombre}>
     <div className="ph">
       <AnimalPhoto path={a.fotos[0]} alt={a.nombre} species={a.especie} />
       <Badge animal={a} /><span className="sp-ic">{icon(a.especie)}</span>
@@ -73,7 +73,7 @@ function Card({ animal: a, open }: { animal: Animal; open: () => void }) {
       </div>}
       <div className="more">{a.estado === 'adoptado' ? 'Ver su historia →' : 'Conocer a ' + a.nombre + ' →'}</div>
     </div>
-  </button>
+  </a>
 }
 
 function Gallery({ animal: a }: { animal: Animal }) {
@@ -108,12 +108,14 @@ function Detail({ animal: a, close }: { animal: Animal; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
+    const opener = document.activeElement
     const previous = document.body.style.overflow
     dialog?.showModal()
     document.body.style.overflow = 'hidden'
     return () => {
       dialog?.close()
       document.body.style.overflow = previous
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
   }, [])
   const health = list(a.salud)
@@ -140,7 +142,7 @@ function Detail({ animal: a, close }: { animal: Animal; close: () => void }) {
           <b>🏡 ¡{a.nombre} ya tiene familia!</b><p>Gracias a quienes lo hicieron posible. Mira a los demás peluditos que siguen esperando.</p>
         </div> : <div className="adopt-box paws"><b>¿{a.nombre} es para ti?</b><p>Escríbenos y te contamos cómo conocerlo. ¡Te responderemos con mucho cariño!</p>
           {whatsapp && <>
-            <a className="btn wood block" href={waLink('¡Hola! Vi a ' + a.nombre + ' en la página de ' + config.NOMBRE + ' y me gustaría adoptarlo/a ' + icon(a.especie))} target="_blank" rel="noopener">💬 Quiero adoptar a {a.nombre}</a>
+            <a className="btn wood block" href={waLink(whatsapp, '¡Hola! Vi a ' + a.nombre + ' en la página de ' + config.NOMBRE + ' y me gustaría adoptarlo/a ' + icon(a.especie))} target="_blank" rel="noopener">💬 Quiero adoptar a {a.nombre}</a>
             <p className="note">o escribe al +{whatsapp}</p>
           </>}
         </div>}
@@ -168,11 +170,43 @@ function AnimatedTotal({ total }: { total?: number }) {
   return <b ref={ref}>{total ?? '–'}</b>
 }
 
+function animalUrl(id: string | null) {
+  const url = new URL(window.location.href)
+  if (id) url.searchParams.set('animal', id)
+  else url.searchParams.delete('animal')
+  return url.pathname + url.search + url.hash
+}
+
+function requestedAnimal() {
+  return new URLSearchParams(window.location.search).get('animal')
+}
+
 export function Catalogue() {
   const [data, setData] = useState<{ animals: Animal[] } | { error: string }>()
   const [attempt, retry] = useState(0)
   const [filter, setFilter] = useState(initial)
-  const [selected, select] = useState<Animal>()
+  const [requested, setRequested] = useState(requestedAnimal)
+  useEffect(() => {
+    const synchronize = () => setRequested(requestedAnimal())
+    window.addEventListener('popstate', synchronize)
+    return () => window.removeEventListener('popstate', synchronize)
+  }, [])
+
+  function open(event: MouseEvent<HTMLAnchorElement>, id: string) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    window.history.pushState({ ecovidaDetail: id }, '', animalUrl(id))
+    setRequested(id)
+  }
+
+  function close() {
+    if (requested && window.history.state?.ecovidaDetail === requested) {
+      window.history.back()
+    } else {
+      window.history.replaceState(window.history.state, '', animalUrl(null))
+      setRequested(null)
+    }
+  }
   useEffect(() => {
     let active = true
     loadAnimals(false).then(animals => { if (active) setData({ animals }) }, error => {
@@ -181,6 +215,13 @@ export function Catalogue() {
     return () => { active = false }
   }, [attempt])
   const animals = data && 'animals' in data ? data.animals : undefined
+  const selected = animals?.find(animal => animal.id === requested?.toLowerCase())
+  useEffect(() => {
+    if (!selected) return
+    const title = document.title
+    document.title = selected.nombre + ' · ' + title
+    return () => { document.title = title }
+  }, [selected])
   const adopted = animals?.filter(a => a.estado === 'adoptado').length
   const years = Math.max(1, new Date().getFullYear() - Number(config.DESDE))
   const filtered = Object.entries(filter).some(([key, value]) => key !== 'adopted' && value)
@@ -220,13 +261,14 @@ export function Catalogue() {
           {filtered && <button className="linkbtn" onClick={() => setFilter({ ...initial, adopted: filter.adopted })}>Limpiar filtros</button>}
         </span>
       </div>
+      {animals && requested !== null && !selected && <p role="status">La ficha no está disponible. <button className="linkbtn" onClick={close}>Volver al catálogo</button></p>}
       <div className="grid">
         {!data && <div className="empty"><div className="big">🐾</div>Cargando peluditos…</div>}
         {data && 'error' in data && <div className="empty" role="alert"><div className="big">😕</div>{data.error}<br /><button className="linkbtn" onClick={() => { setData(undefined); retry(attempt + 1) }}>Reintentar</button></div>}
         {shown && !shown.length && <div className="empty"><div className="big">{animals?.length ? '🔍' : '🐾'}</div>{animals?.length ? 'No hay peluditos con esos filtros. Prueba quitando alguno.' : 'Pronto verás aquí a los peluditos en adopción.'}</div>}
-        {shown?.map(a => <Card key={a.id} animal={a} open={() => select(a)} />)}
+        {shown?.map(a => <Card key={a.id} animal={a} open={event => open(event, a.id)} />)}
       </div>
     </div></section>
-    {selected && <Detail animal={selected} close={() => select(undefined)} />}
+    {selected && <Detail key={selected.id} animal={selected} close={close} />}
   </>
 }
