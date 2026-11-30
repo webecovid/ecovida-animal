@@ -1,30 +1,39 @@
 # Registro del despliegue V1.3
 
-Retomar desde aquí. Base: `release/v1.3` = `50aa942`. Proyecto: `ywrwzdsodpgjexkjanro` (pooler `aws-1-us-west-2.pooler.supabase.com:5432`; el host directo solo tiene IPv6).
+Retomar desde aquí. Commit candidato: `ecce886` en `release/v1.3` (solo local; `origin/release/v1.3` = `50aa942`). Producción: `ywrwzdsodpgjexkjanro`, pooler `aws-1-us-west-2.pooler.supabase.com:5432`. Ensayo: `scmcklebpywcujvxwvay`, pooler `aws-2-us-east-1.pooler.supabase.com:5432`. Los hosts directos solo tienen IPv6. Operador: Claude Code, bajo supervisión del responsable del despliegue.
 
-## Completado (2026-11-29, Claude Code como operador, sin cambios en producción)
+## Estado de producción
 
-| Paso | Resultado | Evidencia y límites |
+Sin cambios. Verificado por última vez el 2026-11-30 antes de la ventana: referencia correcta, 0 de 9 migraciones registradas, esquema idéntico al del análisis, 9 fichas, 22 objetos, 1 admin, 2 usuarios, 0 factores TOTP.
+
+## Fases completadas
+
+| Fase | Resultado | Evidencia y límites |
 | --- | --- | --- |
-| 1. Estado | Rama y commit coinciden con origin. Historial remoto vacío. Dry-run: 9 migraciones pendientes (8 + corrección). | CLI 3.4.0, `migration list` y `db push --dry-run` remotos. |
-| 2. Equivalencia del catálogo | **No equivalente.** Tablas, RLS, políticas de tabla y Storage, índices, trigger, permisos de `anon`/`authenticated` y bucket (privado, 5 MB, jpeg/png/webp) coinciden. Divergen: `animals_tamano_check` y `private.validate_animal()` guardan las tildes doble-codificadas (`PequeÃ±o`). Producción rechazaría hoy fichas de tamaño «Pequeño». | Volcado de esquema remoto (sin datos) frente a base local con solo la migración inicial; consulta de solo lectura con hex de la restricción. Diferencias aceptadas de plataforma: `public.rls_auto_enable()`/evento `ensure_rls`, privilegios por defecto más estrictos y `service_role` sin DML (ninguna migración lo usa), tablas internas de Storage por versión. |
-| 2b. Corrección | `supabase/migrations/20261201000000_fix_catalog_encoding.sql` (idempotente). | Local: se reprodujo el estado de producción (sin diferencias en las líneas afectadas), se aplicaron las 7 migraciones + corrección y el esquema resultante es idéntico a una instalación limpia. |
-| 3–4. Respaldo y recuperación | `scripts/backup-supabase.sh` (PostgreSQL public/private/auth sin sesiones ni tokens, Storage, recuentos, manifiesto SHA-256, cifrado AES-256 con frase en el llavero `ecovida-backup`) y `scripts/restore-rehearsal.sh` (stack local aislado, fotos primero, datos sin disparadores, comprobación de recuentos, hashes, fotos huérfanas, RLS y lectura anónima). | Ensayo con datos ficticios: `RESULTADO=OK`, 13 s. Sin coste. Aún no se ha respaldado producción. |
-| 3–4. Copia real (autorizada) | Respaldo `ecovida-ywrwzdsodpgjexkjanro-20261130T023640Z.tar.gpg` en `~/EcovidaRespaldos` (27 archivos, 22 objetos). Restauración aislada `RESULTADO=OK`: 9 fichas, 1 admin, 2 usuarios, 9 fotos referenciadas y 22 objetos con hash idéntico, sin fotos huérfanas en fichas, RLS activo, 24 s. | 13 objetos de Storage no están referenciados por fichas (registrar o limpiar con el refugio). Producción tiene 0 factores TOTP: el admin actual necesitará alta y aprobación tras la migración MFA. Bloques vacíos de Auth se omiten al restaurar por diferencias de versión de GoTrue. Frase de cifrado: llavero `ecovida-backup`, pendiente de copiar al gestor institucional. |
-| B. Ensayo `scmcklebpywcujvxwvay` (us-east-1) | 9 migraciones aplicadas con la CLI. El historial coincide y las tildes son correctas. TLS cliente→pooler `aws-2-us-east-1.pooler.supabase.com`: TLSv1.3, `*.pooler.supabase.com` verificado con Supabase Root 2021 CA. Una CA errónea falla. Login `ecovida_alert_login` (contraseña generada en el llavero `ecovida-alert-pg-REF`, nunca mostrada): solo miembro de `ecovida_alert_sender`, 2 conexiones. Acceso denegado a tablas privadas, `auth`, `site_settings`, control y `is_admin`. Con el canal deshabilitado el cambio financiero falla (PT503). Ya habilitado, el evento ficticio `235f4f9c-312e-4fe3-a277-67271b573ba8` queda pendiente y el login técnico lo ve. | Pendiente: SMTP (Gmail temporal, ver ALERTAS_FINANCIERAS.md), probe, entrega, acuse y recepción. El pooler impone `statement_timeout` de 2 min (el valor del rol no se aplica). |
-| B. Correo (ensayo, Gmail temporal) | SMTP_SSL 465 con TLSv1.3 y login correcto. Probe aceptado a las 02:56:18Z. Evento `235f4f9c-312e-4fe3-a277-67271b573ba8` enviado y con acuse (`delivered_at` 02:56:27Z). La segunda ejecución no reenvía nada. | Ejecutado con `scripts/alert-probe-local.sh` desde este Mac, el mismo script que usa Actions. El Python de python.org no trae CA, por eso el script local usa `/etc/ssl/cert.pem`; el runner de Ubuntu no lo necesita. **Pendiente: que el destinatario confirme haber recibido los 2 correos.** El canal financiero sigue habilitado solo en el ensayo. |
-| CI local | `npm test` 3/3, unittest Python OK, lint OK. | Ejecutado por Claude Code en este Mac. |
+| Estado inicial | El historial remoto está vacío. El dry-run lista 9 migraciones: las 8 de V1.1–V1.3 y la corrección. | CLI 3.4.0, `migration list` y `db push --dry-run` remotos. |
+| Equivalencia del catálogo | **Divergente en un punto.** Tablas, RLS, políticas de tabla y Storage, índices, trigger, permisos de `anon`/`authenticated` y bucket (privado, 5 MB, jpeg/png/webp) coinciden. `animals_tamano_check` y `private.validate_animal()` tienen las tildes doble-codificadas (`PequeÃ±o`), por lo que producción rechaza las fichas «Pequeño». | Volcado de esquema remoto, sin datos, comparado con una base local que solo tiene la migración inicial, más el hex de la restricción. Se aceptan las diferencias propias de la plataforma: `rls_auto_enable`/`ensure_rls`, privilegios por defecto más estrictos, `service_role` sin DML (ninguna migración lo usa) y tablas internas de Storage. |
+| Corrección | `20261201000000_fix_catalog_encoding.sql`, idempotente. Con ella, la reconciliación de la migración inicial queda justificada. | En local se reprodujo el estado de producción y se aplicaron encima las 8 migraciones pendientes (las 7 de V1.1–V1.3 y la corrección). El esquema resultante es idéntico al de una instalación limpia. |
+| Respaldo y recuperación | Scripts `backup-supabase.sh` y `restore-rehearsal.sh`. Respaldo real `~/EcovidaRespaldos/ecovida-ywrwzdsodpgjexkjanro-20261130T023640Z.tar.gpg` (27 archivos, 22 objetos) restaurado en un stack local aislado con `RESULTADO=OK` en 24 s: recuentos iguales, hash de objetos idéntico, ninguna ficha sin su foto, RLS activo y sin lectura anónima de fichas ocultas. | El respaldo excluye las sesiones y los tokens de Auth. Hay 13 objetos de Storage que ninguna ficha usa. La frase de cifrado está en el llavero (`ecovida-backup`). |
+| Ensayo Supabase | 9 migraciones aplicadas con la CLI. Historial coincidente y tildes correctas. | — |
+| TLS y login técnico | Pooler con TLSv1.3 y `verify-full` usando la CA raíz 2021 de Supabase. Con una CA errónea la conexión falla. `ecovida_alert_login` solo pertenece a `ecovida_alert_sender` y tiene un límite de 2 conexiones. Se le deniega el acceso a las tablas privadas, `auth`, `site_settings`, la tabla de control e `is_admin`. | La contraseña está en el llavero `ecovida-alert-pg-REF` y nunca se ha mostrado. El pooler ignora `PGOPTIONS` y el `statement_timeout` del rol (aplica 2 min). El límite efectivo es el *timeout* de 20 s del script. |
+| Cola y correo (local) | Con el canal deshabilitado, el cambio financiero se rechaza (PT503). Ya habilitado, el evento `235f4f9c-312e-4fe3-a277-67271b573ba8` se encola, se envía y queda con acuse. Una segunda ejecución no reenvía. El destinatario confirmó la recepción. | Ejecutado con `scripts/alert-probe-local.sh` y un Gmail temporal. El script local usa `/etc/ssl/cert.pem` porque el Python de python.org no incluye CA. |
+| GitHub Actions (ensayo) | Repo privado `webecovid/ecovida-alertas-ensayo`, sin Cloudflare. Entorno `financial-alerts` limitado a `main` con 9 secretos. Runs `46344408346` (probe) y `46344453016` (entrega del evento `f380cd55-341d-45ba-8c92-6553c8049776`) correctos. El destinatario confirmó la recepción. CI en verde para `ecce886`. | Workflow desactivado y `ECOVIDA_ALERTS_ENABLED=false` después de la prueba. Los registros no contienen secretos. El canal financiero sigue habilitado en el ensayo. |
+| Entorno local | `brew install libpq` actualizó `simdjson` y dejó `node` 25.2.0 sin poder arrancar. Se resolvió con `node` 26.13.1 global y `node@22` 22.23.5 para el proyecto. Con Node 22 pasan `npm ci`, pruebas 3/3, unittest, lint y build. | CI usa la versión 22.22.0. |
 
-## Pendiente (requiere autorización o intervención)
+## Autorizaciones
 
-- **Fase A:** solo falta copiar la frase del llavero y el respaldo al lugar institucional acordado.
-- **Fase B:** confirmar que llegaron los dos correos del ensayo. La prueba en GitHub Actions queda para la fase C, con secretos institucionales.
-- **Node local:** `brew install libpq` actualizó `simdjson` a 5.3.0 (`libsimdjson.38`) y dejó `node` 25.2.0, que enlaza `libsimdjson.29`, sin poder arrancar. Resuelto con autorización: `node` global 26.13.1 y `node@22` 22.23.5 (keg-only) para el proyecto. Con Node 22, `npm ci`, pruebas 3/3, unittest, lint y build OK. CI usa 22.22.0.
-- **Fase C – ventana de producción:** respaldo previo, `supabase migration repair --status applied 20261124000000 --remote` (válido porque la corrección cubre la única divergencia), `supabase db push --remote`, ajustes de Auth (registro desactivado, TOTP), PR `release/v1.3` → `main`, publicación en Cloudflare, verificación de MFA, catálogo, fotos y roles.
-- **Recepción institucional** ([RECEPCION.md](RECEPCION.md)): ningún punto completado.
+- Fase A (copia real) y fase B (ensayo): concedidas y cerradas.
+- Fase C1–C4 para `ecce886` y `ywrwzdsodpgjexkjanro`: concedida el 2026-11-30, **condicionada a AUTORIZACION_DESPLIEGUE.md**. Sin ejecutar: ver condiciones abiertas.
+- C5–C9, push, merge y publicación: no autorizados.
 
-Login técnico (ejecutar en SQL Editor, escribiendo la contraseña solo allí):
+## Condiciones abiertas antes de C2–C4
 
-```sql
-create role ecovida_alert_login login password 'DESDE_EL_GESTOR' connection limit 2 in role ecovida_alert_sender;
-```
+1. Las migraciones de MFA y el panel nuevo forman una entrega coordinada (MFA_OPERATIONS.md). Si se migra sin publicar el frontend (C7), el administrador actual pierde la escritura en el MVP, lo que entra en el criterio de interrupción por pérdida de acceso.
+2. No hay administrador designado ni dos personas para supervisar el acceso (paso 1 y ventana, punto 1).
+3. Hay que verificar en producción y en el ensayo los ajustes de Auth: registro y acceso anónimo desactivados, TOTP activo, esquemas expuestos y URL del sitio (paso 4).
+4. Falta la prueba en el ensayo con dos cuentas ficticias: factor aprobado, retirada del factor y escritura bloqueada sin rol (paso 4). Solo existe la prueba local.
+5. Hay que copiar la frase de cifrado y el respaldo al lugar institucional.
+
+## Pendiente del refugio
+
+[Recepción](RECEPCION.md) y [acta](ACTA_ENTREGA.md): ningún punto completado. Faltan los responsables, los datos de contacto y de pago, y la sustitución del Gmail temporal por el buzón institucional (ALERTAS_FINANCIERAS.md).
